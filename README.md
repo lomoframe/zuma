@@ -61,7 +61,7 @@ the right hand and its beam.)*
 | Take the launcher | Trigger on the other hand | — |
 | Aim | Point the controller holding the launcher | Move the mouse over the board |
 | Fire | Trigger on the launcher hand | Left click / `Space` |
-| Restart after a loss | Trigger on the launcher hand | `R` |
+| Retry the level after a loss | Trigger on the launcher hand | `R` |
 | Load the next level after a win | Trigger on the launcher hand | `Space` / left click |
 | Raise / lower the table (height above the floor) | Right stick up / down | — |
 | Tilt the table (about its centre) | Left stick up / down (up = flatter) | — |
@@ -91,7 +91,9 @@ trigger to pass the launcher over, pull the launcher's own trigger to shoot.
   that has been cleared completely is not dealt until it spawns again. The band
   painted around the felt wears the colour of the bead in hand, so the launcher
   and the table always agree.
-- Losing: the chain's head reaches the hole. Winning: board and queue empty —
+- Losing: the chain's head reaches the hole — the retry replays the level that
+  was lost on with the run's score intact, so a loss never drops the run back
+  to level 1. Winning: board and queue empty —
   the round then waits for you. The trigger fires a volley of thirty ordinary
   beads — every colour, random angles inside a 20° cone around your aim ray,
   same speed and arc as a normal shot — with a bang, and the next level loads a

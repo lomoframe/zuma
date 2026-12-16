@@ -375,6 +375,12 @@ func (g *Game) Restart() {
 	g.startLevel()
 }
 
+// RetryLevel replays the level the player just lost on: the run keeps its
+// score and its place on the difficulty curve, only a fresh board is rolled.
+func (g *Game) RetryLevel() {
+	g.startLevel()
+}
+
 // NextLevel advances after a cleared board.
 func (g *Game) NextLevel() {
 	if g.Score > g.Best {

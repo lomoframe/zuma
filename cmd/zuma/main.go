@@ -518,7 +518,13 @@ func main() {
 		case glfw.KeyEscape:
 			w.SetShouldClose(true)
 		case glfw.KeyR:
-			a.g.Restart()
+			// On the loss screen R replays the level that was lost on, like the
+			// trigger; mid-round it still starts the whole run over.
+			if a.g.State == game.StateLost {
+				a.g.RetryLevel()
+			} else {
+				a.g.Restart()
+			}
 			a.playEvents(glfw.GetTime())
 			log.Printf("restarted")
 		case glfw.KeySpace:
@@ -1393,8 +1399,8 @@ func (a *app) hudFrame() mgl32.Mat4 {
 }
 
 // pressFire is the single fire button: on the win screen it throws the
-// celebration burst and then loads the next level, after a loss it restarts,
-// otherwise it fires a bead.
+// celebration burst and then loads the next level, after a loss it replays the
+// level that was lost on, otherwise it fires a bead.
 func (a *app) pressFire(now float64) {
 	switch {
 	case a.g.State == game.StateWon:
@@ -1404,7 +1410,7 @@ func (a *app) pressFire(now float64) {
 			a.winAdvanceAt = now + 1.2
 		}
 	case a.g.LoseReady():
-		a.g.Restart()
+		a.g.RetryLevel()
 		a.playEvents(now)
 	default:
 		a.fire(now)

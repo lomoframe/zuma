@@ -189,7 +189,9 @@ Useful flags (`cmd/zuma/main.go`):
     `4 + (level−1)/2` cap 6, speed `0.20 + 0.022×(level−1)` cap 0.52; aiming and
     geometry do not scale.
   - Win screen waits for trigger; the press fires a 30-bead ordinary dry volley in
-    a 20° cone and loads the next level ~1.2 s later. Loss waits for restart.
+    a 20° cone and loads the next level ~1.2 s later. A loss retries the level
+    that was lost on (`RetryLevel`, score intact) — never back to level 1; only
+    mid-round `R`/`Restart` starts the whole run over.
 - **Deploy caution**: `make deploy` overwrites files on the headset and kills running
   processes. Only run when deploy is requested; the same applies to `make release`
   consuming local device libraries and `scripts/build-appimage.sh` downloading the

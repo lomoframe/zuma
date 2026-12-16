@@ -231,6 +231,35 @@ func TestDemoStateLetsScreenshotsShowOverlays(t *testing.T) {
 	}
 }
 
+// TestRetryLevelReplaysTheSameLevel keeps a loss from sending the run back to
+// level 1: the retry replays the level that was lost on, score and difficulty
+// curve position and all, with a freshly seeded chain.
+func TestRetryLevelReplaysTheSameLevel(t *testing.T) {
+	g := New(1)
+	g.Level = 4
+	g.DemoState("lost")
+	g.Score = 500
+	if !g.LoseReady() {
+		t.Fatalf("loss not ready to retry: state=%v", g.State)
+	}
+	g.RetryLevel()
+	if g.Level != 4 {
+		t.Fatalf("a loss sent the run back to level %d, want 4", g.Level)
+	}
+	if g.State != StatePlaying {
+		t.Fatalf("retry did not resume play: state=%v", g.State)
+	}
+	if g.Score != 500 {
+		t.Fatalf("retry dropped the score to %d", g.Score)
+	}
+	if g.LevelSpec != SpecFor(4) {
+		t.Fatalf("retry spec %+v does not match level 4", g.LevelSpec)
+	}
+	if len(g.Balls) == 0 || len(g.Queue) == 0 {
+		t.Fatal("retry did not seed a fresh chain")
+	}
+}
+
 func TestComboKnockbackIsAnimated(t *testing.T) {
 	g := New(1)
 	g.Queue = nil
