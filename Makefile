@@ -48,31 +48,34 @@ frame:
 
 # Publishable artifacts, named after project + OS + CPU: dist/zuma-linux-arm64
 # is the plain headset binary, dist/zuma-linux-arm64.AppImage is the same program
-# with the libraries SteamOS does not ship next to it (OpenAL, GLEW, libstdc++).
+# with the one library SteamOS does not ship next to it (OpenAL).
 DIST := dist
-GLEW22_DIR ?= $(HOME)/.local/glew22
 
 release: appimage-arm64
 
 appimage-arm64: frame
 	mkdir -p $(DIST)
 	cp bin/zuma-frame $(DIST)/zuma-linux-arm64
-	GLEW22_DIR=$(GLEW22_DIR) \
-		./scripts/build-appimage.sh arm64 $(DIST)/zuma-linux-arm64 $(DIST)/zuma-linux-arm64.AppImage
+	./scripts/build-appimage.sh arm64 $(DIST)/zuma-linux-arm64 $(DIST)/zuma-linux-arm64.AppImage
 
-# Deploys the published files under their release names -- no renaming on the
-# way to the headset. The running copies are stopped first: overwriting a live
-# executable fails with ETXTBSY, and the AppImage mounts itself from the file.
+# Deploys the AppImage under its release name -- no renaming on the way to the
+# headset -- plus its icon into the hicolor theme and a desktop entry so the
+# Steam UI lists the game. The running copy is stopped first: the AppImage
+# mounts itself from the file. The type2-runtime statically bundles squashfuse
+# and FUSE, so the AppImage mounts natively even though SteamOS only ships
+# FUSE 3 (the old AppImageKit runtime needed the missing libfuse2).
 FRAME_HOST ?= frame
 FRAME_DIR  ?= Games/zuma
 
-deploy: release
-	ssh $(FRAME_HOST) 'mkdir -p ~/$(FRAME_DIR)'
-	-ssh $(FRAME_HOST) 'pkill -x zuma; pkill -x zuma-linux-arm6; sleep 1'
-	scp $(DIST)/zuma-linux-arm64 $(DIST)/zuma-linux-arm64.AppImage $(FRAME_HOST):$(FRAME_DIR)/
-	ssh $(FRAME_HOST) 'chmod +x ~/$(FRAME_DIR)/zuma-linux-arm64 ~/$(FRAME_DIR)/zuma-linux-arm64.AppImage'
-	@sha256sum $(DIST)/zuma-linux-arm64 $(DIST)/zuma-linux-arm64.AppImage
-	ssh $(FRAME_HOST) 'sha256sum ~/$(FRAME_DIR)/zuma-linux-arm64 ~/$(FRAME_DIR)/zuma-linux-arm64.AppImage'
+deploy: appimage-arm64
+	ssh $(FRAME_HOST) 'mkdir -p ~/$(FRAME_DIR) ~/.local/share/applications ~/.local/share/icons/hicolor/512x512/apps'
+	-ssh $(FRAME_HOST) 'pkill -x zuma; sleep 1'
+	scp $(DIST)/zuma-linux-arm64.AppImage $(FRAME_HOST):$(FRAME_DIR)/
+	scp packaging/zuma-icon.png $(FRAME_HOST):.local/share/icons/hicolor/512x512/apps/zuma.png
+	ssh $(FRAME_HOST) 'chmod +x ~/$(FRAME_DIR)/zuma-linux-arm64.AppImage'
+	ssh $(FRAME_HOST) 'printf "%s\n" "[Desktop Entry]" "Type=Application" "Name=zuma VR" "GenericName=Marble Shooter" "Comment=Zuma-style marble shooter built for standalone VR on the Steam Frame" "Exec=$$HOME/$(FRAME_DIR)/zuma-linux-arm64.AppImage" "Icon=zuma" "Terminal=false" "Categories=Game;" "Keywords=game;vr;zuma;marble;shooter;" "StartupWMClass=zuma" > ~/.local/share/applications/zuma.desktop'
+	@sha256sum $(DIST)/zuma-linux-arm64.AppImage
+	ssh $(FRAME_HOST) 'sha256sum ~/$(FRAME_DIR)/zuma-linux-arm64.AppImage'
 
 test:
 	go test ./...

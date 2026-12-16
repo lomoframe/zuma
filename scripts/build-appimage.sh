@@ -4,14 +4,17 @@
 # Usage: scripts/build-appimage.sh <amd64|arm64> [binary] [output]
 #
 # The AppImage carries the libraries a SteamOS host does not ship with the
-# program (OpenAL and the headset's libGLEW.so.2.2); GL, X11, libstdc++ and glibc
+# program (OpenAL, copied off the device); GLEW, GL, X11, libstdc++ and glibc
 # stay on the host so its own graphics driver and C++ runtime are used. The
 # OpenVR/OpenXR clients are NOT bundled either: they must match the running
 # SteamVR, and the binary already carries RUNPATH
 # $ORIGIN:/opt/steamvr/bin/linuxarm64.
 #
-# Needs mksquashfs (squashfs-tools). The small AppImage runtime is cached under
-# ~/.cache/zuma-appimage and downloaded from AppImageKit on first use.
+# Needs mksquashfs (squashfs-tools). The runtime is cached under
+# ~/.cache/zuma-appimage and downloaded from AppImage/type2-runtime on first
+# use. That runtime is statically linked (squashfuse and FUSE included), so
+# the host needs no libfuse at all: SteamOS only ships FUSE 3, and the old
+# AppImageKit runtime died on the missing libfuse.so.2.
 
 set -eu
 
@@ -37,13 +40,13 @@ arm64)
 	default_bin=bin/zuma-frame
 	libdir=${SYS_ARM64:-$HOME/.local/aarch64-sysroot}/usr/lib
 	extra_libdir=$(dirname "$(readlink -f "$(aarch64-linux-gnu-g++ -print-file-name=libstdc++.so.6)")")
-	# The headset ships libGLEW.so.2.2 and the game links that SONAME, so the
-	# 2.2 build is what has to travel with the bundle (not the sysroot's 2.3).
-	# libstdc++/libgcc_s are left to the host: SteamOS carries them and the
-	# toolchain's copies are built against a newer glibc than the device has.
-	# FRAME_LIBDIR holds libraries copied off the headset itself, so their glibc
-	# requirements always match it (the sysroot's libopenal needs GLIBC_2.43).
-	libs="libGLEW.so.2.2 libopenal.so.1"
+	# The headset ships libGLEW.so.2.3 and the game links that SONAME, so GLEW
+	# stays on the host. libstdc++/libgcc_s are left to the host too: SteamOS
+	# carries them and the toolchain's copies are built against a newer glibc
+	# than the device has. FRAME_LIBDIR holds libraries copied off the headset
+	# itself, so their glibc requirements always match it (the sysroot's
+	# libopenal needs GLIBC_2.43).
+	libs="libopenal.so.1"
 	glibc_ceiling=2.39
 	frame_libdir=${FRAME_LIBDIR:-$HOME/.local/frame-libs}
 	;;
@@ -52,7 +55,6 @@ arm64)
 	exit 2
 	;;
 esac
-glew22_dir=${GLEW22_DIR:-$HOME/.local/glew22}
 
 bin=${2:-$default_bin}
 out=${3:-dist/zuma-linux-$arch.AppImage}
@@ -72,12 +74,12 @@ command -v mksquashfs >/dev/null 2>&1 || {
 }
 
 runtime_dir=${APPIMAGE_RUNTIME_DIR:-$HOME/.cache/zuma-appimage}
-runtime=$runtime_dir/runtime-$runtime_arch
+runtime=$runtime_dir/type2-runtime-$runtime_arch
 if [ ! -f "$runtime" ]; then
 	mkdir -p "$runtime_dir"
-	echo "downloading AppImage runtime-$runtime_arch" >&2
+	echo "downloading type2-runtime-$runtime_arch" >&2
 	curl -L --fail --retry 3 -o "$runtime" \
-		"https://github.com/AppImage/AppImageKit/releases/download/continuous/runtime-$runtime_arch"
+		"https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$runtime_arch"
 	chmod 0755 "$runtime"
 fi
 
@@ -93,14 +95,14 @@ mkdir -p "$appdir/usr/bin" "$appdir/usr/lib" \
 install -m 0755 "$bin" "$appdir/usr/bin/zuma"
 for lib in $libs; do
 	src=
-	for dir in "$frame_libdir" "$libdir" "$extra_libdir" "$glew22_dir"; do
+	for dir in "$frame_libdir" "$libdir" "$extra_libdir"; do
 		if [ -n "$dir" ] && [ -e "$dir/$lib" ]; then
 			src=$dir/$lib
 			break
 		fi
 	done
 	if [ -z "$src" ]; then
-		echo "missing library: $lib (looked in $frame_libdir $libdir $extra_libdir $glew22_dir)" >&2
+		echo "missing library: $lib (looked in $frame_libdir $libdir $extra_libdir)" >&2
 		exit 1
 	fi
 	cp -L "$src" "$appdir/usr/lib/$lib"
